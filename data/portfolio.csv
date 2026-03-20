@@ -1,0 +1,6 @@
+ticker,stock,sector,quantity,buy_price
+TCS.NS,TCS,IT,10,3200
+INFY.NS,Infosys,IT,8,1400
+HDFCBANK.NS,HDFC Bank,Banking,5,1500
+ICICIBANK.NS,ICICI Bank,Banking,6,900
+RELIANCE.NS,Reliance,Energy,4,2500
