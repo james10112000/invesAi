@@ -159,6 +159,8 @@ class ServiceFlowTests(unittest.TestCase):
         self.assertEqual(len(FakeNotificationEngine.sent_reports), 1)
         self.assertTrue(first_report["violations"])
         self.assertEqual(first_report["snapshot"]["enriched_holdings"][0]["fundamentals_source"], "mock")
+        self.assertEqual(len(first_report["llm_snapshot"]["holdings"]), 2)
+        self.assertEqual(len(first_report["llm_snapshot"]["positions"]), 1)
         self.assertIn("human_readable_analysis", first_report)
         self.assertGreater(first_report["deterministic_summary"]["fundamental_score"], 0)
 

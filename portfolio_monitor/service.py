@@ -11,7 +11,7 @@ from .fundamentals import enrich_holdings
 from .groq_client import GroqRuleEngine
 from .kite_client import KitePortfolioClient
 from .notifications import NotificationEngine
-from .prompting import load_rule_set
+from .prompting import build_llm_snapshot, load_rule_set
 from .storage import AlertStore
 from .utils import compact_json, hour_bucket, print_section, utc_now
 
@@ -49,10 +49,12 @@ async def run_once(config: AppConfig | None = None) -> dict[str, Any]:
     snapshot_payload["enriched_holdings"] = enrich_holdings(snapshot_payload.get("holdings") or [])
     precomputed_checks = analyze_snapshot(snapshot_payload)
     snapshot_payload["precomputed_checks"] = precomputed_checks
+    llm_snapshot = build_llm_snapshot(snapshot_payload)
 
-    report = groq_engine.evaluate(snapshot_payload, rule_set)
+    report = groq_engine.evaluate(llm_snapshot, rule_set)
     report["evaluated_at"] = utc_now().isoformat()
     report["snapshot"] = snapshot_payload
+    report["llm_snapshot"] = llm_snapshot
     report["deterministic_summary"] = precomputed_checks
 
     existing_messages = {str(item.get("message", "")).strip() for item in report.get("violations", [])}
@@ -65,7 +67,7 @@ async def run_once(config: AppConfig | None = None) -> dict[str, Any]:
         if report.get("overall_risk") == "low":
             report["overall_risk"] = "medium"
 
-    report["human_readable_analysis"] = groq_engine.generate_human_analysis(snapshot_payload, report)
+    report["human_readable_analysis"] = groq_engine.generate_human_analysis(llm_snapshot, report)
 
     fingerprint = build_alert_fingerprint(report)
     bucket = hour_bucket()

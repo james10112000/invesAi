@@ -5,7 +5,12 @@ from typing import Any
 
 from groq import Groq
 
-from .prompting import DEFAULT_SYSTEM_PROMPT, build_structured_prompt
+from .prompting import (
+    DEFAULT_NARRATIVE_SYSTEM_PROMPT,
+    DEFAULT_SYSTEM_PROMPT,
+    build_narrative_prompt,
+    build_structured_prompt,
+)
 
 
 class GroqRuleEngine:
@@ -13,12 +18,12 @@ class GroqRuleEngine:
         self.client = Groq(api_key=api_key)
         self.model_name = model_name
 
-    def evaluate(self, portfolio_snapshot: dict[str, Any], rule_set: str) -> dict[str, Any]:
-        prompt = build_structured_prompt(portfolio_snapshot=portfolio_snapshot, rule_set=rule_set)
+    def evaluate(self, llm_snapshot: dict[str, Any], rule_set: str) -> dict[str, Any]:
+        prompt = build_structured_prompt(llm_snapshot=llm_snapshot, rule_set=rule_set)
         response = self.client.chat.completions.create(
             model=self.model_name,
             temperature=0.0,
-            max_tokens=900,
+            max_tokens=700,
             response_format={"type": "json_object"},
             messages=[
                 {"role": "system", "content": DEFAULT_SYSTEM_PROMPT},
@@ -34,25 +39,14 @@ class GroqRuleEngine:
         parsed.setdefault("confidence", 0.0)
         return parsed
 
-    def generate_human_analysis(self, portfolio_snapshot: dict[str, Any], structured_report: dict[str, Any]) -> str:
-        prompt = (
-            "Write a concise human-readable portfolio monitoring note.\n"
-            "Use the live portfolio snapshot, Yahoo fundamentals enrichment, deterministic checks, and final structured flags.\n"
-            "Keep it practical and investor-friendly.\n\n"
-            f"Portfolio Snapshot JSON:\n{portfolio_snapshot}\n\n"
-            f"Structured Flag Report JSON:\n{structured_report}\n\n"
-            "Respond in markdown with these sections:\n"
-            "1. Overall View\n"
-            "2. Key Flags\n"
-            "3. Fundamental Takeaways\n"
-            "4. Suggested Next Checks\n"
-        )
+    def generate_human_analysis(self, llm_snapshot: dict[str, Any], structured_report: dict[str, Any]) -> str:
+        prompt = build_narrative_prompt(llm_snapshot=llm_snapshot, structured_report=structured_report)
         response = self.client.chat.completions.create(
             model=self.model_name,
             temperature=0.2,
-            max_tokens=700,
+            max_tokens=450,
             messages=[
-                {"role": "system", "content": "You are a cautious portfolio analyst. Be clear, concrete, and avoid hype. Do not fabricate missing data."},
+                {"role": "system", "content": DEFAULT_NARRATIVE_SYSTEM_PROMPT},
                 {"role": "user", "content": prompt},
             ],
         )
