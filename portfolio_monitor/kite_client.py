@@ -9,6 +9,8 @@ from mcp import ClientSession
 from mcp.client.sse import sse_client
 from mcp.client.streamable_http import streamable_http_client
 
+from .utils import utc_now
+
 
 @dataclass(slots=True)
 class PortfolioSnapshot:
@@ -35,13 +37,7 @@ class KitePortfolioClient:
         "margins": ("get_margins", "margins", "fetch_margins"),
     }
 
-    def __init__(
-        self,
-        endpoint: str,
-        transport: str = "streamable_http",
-        auth_token: str | None = None,
-        timeout_seconds: int = 45,
-    ) -> None:
+    def __init__(self, endpoint: str, transport: str = "streamable_http", auth_token: str | None = None, timeout_seconds: int = 45) -> None:
         self.endpoint = endpoint
         self.transport = transport
         self.auth_token = auth_token
@@ -53,9 +49,6 @@ class KitePortfolioClient:
             holdings = await self._call_tool(session, self._resolve_tool_name("holdings", available_tools))
             positions = await self._call_tool(session, self._resolve_tool_name("positions", available_tools))
             margins = await self._call_tool(session, self._resolve_tool_name("margins", available_tools))
-
-        from utils import utc_now
-
         return PortfolioSnapshot(
             holdings=holdings,
             positions=positions,
@@ -69,7 +62,6 @@ class KitePortfolioClient:
         headers = {"Accept": "application/json, text/event-stream"}
         if self.auth_token:
             headers["Authorization"] = f"Bearer {self.auth_token}"
-
         if self.transport == "sse":
             async with sse_client(
                 url=self.endpoint,
@@ -82,7 +74,6 @@ class KitePortfolioClient:
                     await session.initialize()
                     yield session
             return
-
         async with streamable_http_client(
             url=self.endpoint,
             headers=headers,
@@ -108,25 +99,17 @@ class KitePortfolioClient:
         for candidate in self.TOOL_CANDIDATES[resource_name]:
             if candidate in available_tools:
                 return candidate
-        raise RuntimeError(
-            f"Could not find a Kite MCP tool for {resource_name}. Available tools: {sorted(available_tools)}"
-        )
+        raise RuntimeError(f"Could not find a Kite MCP tool for {resource_name}. Available tools: {sorted(available_tools)}")
 
     def _normalize_tool_result(self, result: Any) -> Any:
-        if hasattr(result, "model_dump"):
-            payload = result.model_dump(mode="json")
-        else:
-            payload = result
-
+        payload = result.model_dump(mode="json") if hasattr(result, "model_dump") else result
         if isinstance(payload, dict):
             structured = payload.get("structuredContent")
             if structured is not None:
                 return structured
-
             content = payload.get("content")
             if isinstance(content, list) and len(content) == 1:
                 item = content[0]
                 if isinstance(item, dict) and item.get("type") == "text":
                     return item.get("text")
-
         return payload

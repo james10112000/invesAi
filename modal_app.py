@@ -31,7 +31,7 @@ def scheduled_monitor() -> dict:
     os.chdir("/root/app")
     os.environ.setdefault("ALERT_DB_PATH", "/root/state/alerts.db")
 
-    from main import run_once
+    from portfolio_monitor.service import run_once
 
     result = asyncio.run(run_once())
     state_volume.commit()
